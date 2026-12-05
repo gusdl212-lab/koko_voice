@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12131c">
+<title>코코 보이스</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE 무대 뒤 조용한 연습실 / IDEA 무대 조명 아래 튜너 / PICTURE 큰 음 이름과 반원 바늘 /
+   COLOUR 깊은 남색 무대, 금색 조명(맞음), 산호색(어긋남) / TYPE Pretendard, LAYOUT 한 손 세로 화면 */
+:root{color-scheme:dark;--bg:#12131c;--panel:#1b1d2a;--line:#2c2f42;--ink:#f1efe8;--dim:#9a9cb0;--gold:#ffc24b;--coral:#ff6b57;--violet:#8b8fd9}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.02em}.brand b{color:var(--gold)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 14px 0;padding:4px;background:var(--panel);border-radius:14px}
+.tabs button{height:44px;border-radius:10px;font-size:15px;color:var(--dim);font-weight:600}
+.tabs button[aria-selected=true]{background:#2a2d40;color:var(--ink)}
+</style>
+<header class="top"><div class="brand">코코 <b>보이스</b></div><div id="sr" style="font-size:13px;color:var(--dim)"></div></header>
+<nav class="tabs" role="tablist">
+  <button data-m="free" aria-selected="true">자유</button>
+  <button data-m="hold">버티기</button>
+  <button data-m="scale">음계 오르기</button>
+  <button data-m="log">기록</button>
+</nav>
+
+<style>
+.stage{position:relative;margin:14px 14px 0;padding:18px 16px 14px;border-radius:22px;background:radial-gradient(120% 90% at 50% 0%,#2b2c4a 0%,#1b1d2a 60%);overflow:hidden}
+.stage::before{content:"";position:absolute;left:50%;top:-40%;width:70%;height:90%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,194,75,.16),transparent);pointer-events:none}
+.meter{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:2/1.15}
+.meter svg{position:absolute;inset:0;width:100%;height:100%}
+.readout{position:absolute;left:0;right:0;bottom:2%;text-align:center}
+.note{font-size:clamp(54px,17vw,76px);font-weight:800;line-height:1;letter-spacing:-.03em;transition:color .15s}
+.sub{font-size:14px;color:var(--dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.cents{text-align:center;font-size:16px;font-weight:600;height:24px;margin-top:6px;font-variant-numeric:tabular-nums}
+.ok{color:var(--gold)}.off{color:var(--coral)}
+</style>
+<section class="stage" aria-live="polite">
+  <div class="meter">
+    <svg viewBox="0 0 200 115" aria-hidden="true">
+      <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#2c2f42" stroke-width="10" stroke-linecap="round"/>
+      <path id="tolArc" fill="none" stroke="rgba(255,194,75,.35)" stroke-width="10"/>
+      <g id="ticks"></g>
+      <g id="needle" style="transition:transform .08s linear;transform-origin:100px 100px">
+        <line x1="100" y1="100" x2="100" y2="26" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <circle cx="100" cy="100" r="6" fill="var(--ink)"/>
+    </svg>
+  </div>
+  <div class="readout"></div>
+  <div style="text-align:center;margin-top:-6px"><div class="note" id="note">–</div><div class="sub" id="sub">마이크를 켜고 소리를 내 보세요</div></div>
+  <div class="cents" id="cents"></div>
+</section>
+
+<style>
+.graph{position:relative;height:160px;margin:12px 14px 0;border-radius:18px;background:var(--panel);overflow:hidden}
+.graph canvas{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<section class="graph"><canvas id="cv"></canvas></section>
+
+<style>
+.panel{margin:12px 14px 0;padding:16px;border-radius:18px;background:var(--panel)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.row+.row{border-top:1px solid var(--line)}
+.lab{color:var(--dim);font-size:15px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button,.chip{min-width:44px;height:44px;border-radius:12px;background:#2a2d40;font-weight:700;font-size:18px}
+.stepper output{min-width:76px;text-align:center;font-weight:700;font-size:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:15px;padding:0 12px;color:var(--dim)}.chip[aria-pressed=true]{background:var(--gold);color:#1a1405}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:14px;border-radius:7px;background:#2a2d40;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:7px;transition:width .1s linear}
+.ghost{height:44px;padding:0 14px;border-radius:12px;background:#2a2d40;font-weight:600;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{padding:12px;border-radius:14px;background:#22253a}.stat .lab{font-size:13px}
+.hint{font-size:13px;color:var(--dim);margin:8px 0 0}
+.log li{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.log li:first-child{border-top:0}.log time{color:var(--dim);font-size:13px}
+.log ul{list-style:none;margin:0;padding:0}
+.flash{animation:fl .6s}@keyframes fl{0%{box-shadow:0 0 0 0 rgba(255,194,75,.8)}100%{box-shadow:0 0 0 18px rgba(255,194,75,0)}}
+</style>
+<section class="panel" id="p-free">
+  <div class="stats">
+    <div class="stat"><div class="lab">이번 연습 최고음</div><div class="big" id="fHi">–</div></div>
+    <div class="stat"><div class="lab">이번 연습 최저음</div><div class="big" id="fLo">–</div></div>
+  </div>
+  <p class="hint">0.5초 이상 안정적으로 낸 음만 기록돼요. 마이크를 끄면 기록 탭에 저장돼요.</p>
+</section>
+
+<section class="panel" id="p-hold" hidden>
+  <div class="row"><span class="lab">목표 음</span>
+    <div class="stepper"><button data-a="tDown" aria-label="반음 내리기">−</button><output id="hT">솔4</output><button data-a="tUp" aria-label="반음 올리기">+</button></div></div>
+  <div class="row"><span class="lab">허용 오차</span><div class="chips" data-g="tol"><button class="chip" data-v="15">±15</button><button class="chip" data-v="25">±25</button><button class="chip" data-v="40">±40</button></div></div>
+  <div class="row"><span class="lab">목표 시간</span><div class="chips" data-g="goal"><button class="chip" data-v="3">3초</button><button class="chip" data-v="5">5초</button><button class="chip" data-v="10">10초</button></div></div>
+  <div class="row" style="display:block">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="big" id="hNow">0.0초</span><span class="lab">최고 <b id="hBest" style="color:var(--ink)">0.0초</b></span></div>
+    <div class="bar"><i id="hBar"></i></div>
+  </div>
+  <div class="row"><button class="ghost" data-a="ref">♪ 기준음 듣기</button><span class="lab" id="hMsg"></span></div>
+</section>
+
+<section class="panel" id="p-scale" hidden>
+  <div class="row"><span class="lab">시작 음</span>
+    <div class="stepper"><button data-a="sDown" aria-label="반음 내리기">−</button><output id="sStart">도4</output><button data-a="sUp" aria-label="반음 올리기">+</button></div></div>
+  <div class="row"><span class="lab">기준음 자동 재생</span><div class="chips" data-g="auto"><button class="chip" data-v="1">켜기</button><button class="chip" data-v="0">끄기</button></div></div>
+  <div class="row" style="display:block">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lab">지금 목표</span><span class="lab">통과 <b id="sPass" style="color:var(--ink)">0</b>단계</span></div>
+    <div class="big" id="sNow">–</div>
+    <div class="bar"><i id="sBar"></i></div>
+  </div>
+  <div class="row"><button class="ghost" data-a="sRef">♪ 기준음</button><button class="ghost" data-a="sReset">처음부터</button><button class="ghost" data-a="sEnd">여기까지 저장</button></div>
+  <p class="hint">목표 음을 ±35센트 안에서 1.2초 유지하면 반음씩 올라가요.</p>
+</section>
+
+<section class="panel" id="p-log" hidden>
+  <div class="stats">
+    <div class="stat"><div class="lab">역대 최고음</div><div class="big" id="lHi">–</div></div>
+    <div class="stat"><div class="lab">최장 버티기</div><div class="big" id="lHold">–</div></div>
+  </div>
+  <div class="log" style="margin-top:12px"><ul id="lList"></ul></div>
+  <div class="row" style="justify-content:flex-end"><button class="ghost" data-a="clear" id="clearBtn">기록 전체 삭제</button></div>
+</section>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%)}
+.mic{display:block;width:100%;max-width:532px;margin:0 auto;height:58px;border-radius:18px;background:var(--gold);color:#1a1405;font-weight:800;font-size:18px}
+.mic.on{background:#2a2d40;color:var(--ink);box-shadow:inset 0 0 0 2px var(--coral)}
+.err{max-width:532px;margin:0 auto 8px;padding:10px 12px;border-radius:12px;background:#3a1f22;color:#ffd3cc;font-size:14px}
+</style>
+<div class="dock"><div class="err" id="err" hidden></div><button class="mic" id="mic">마이크 켜기</button></div>
+
+<script src="pitch.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
