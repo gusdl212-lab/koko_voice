@@ -25,15 +25,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
 .brand{font-weight:800;font-size:19px;letter-spacing:-.02em}.brand b{color:var(--gold)}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 14px 0;padding:4px;background:var(--panel);border-radius:14px}
-.tabs button{height:44px;border-radius:10px;font-size:15px;color:var(--dim);font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 14px 0;padding:4px;background:var(--panel);border-radius:14px}
+.tabs button{height:44px;border-radius:10px;font-size:14px;white-space:nowrap;color:var(--dim);font-weight:600}
 .tabs button[aria-selected=true]{background:#2a2d40;color:var(--ink)}
 </style>
 <header class="top"><div class="brand">코코 <b>보이스</b></div><div id="sr" style="font-size:13px;color:var(--dim)"></div></header>
 <nav class="tabs" role="tablist">
   <button data-m="free" aria-selected="true">자유</button>
   <button data-m="hold">버티기</button>
-  <button data-m="scale">음계 오르기</button>
+  <button data-m="pat">스케일</button>
+  <button data-m="scale">음 오르기</button>
   <button data-m="log">기록</button>
 </nav>
 
@@ -111,6 +112,34 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="bar"><i id="hBar"></i></div>
   </div>
   <div class="row"><button class="ghost" data-a="ref">♪ 기준음 듣기</button><span class="lab" id="hMsg"></span></div>
+</section>
+
+
+<style>
+.notes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nb{min-width:48px;padding:6px 4px;border-radius:10px;background:#22253a;text-align:center;font-size:14px;font-weight:700;transition:background .15s}
+.nb small{display:block;font-size:12px;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.nb.cur{box-shadow:inset 0 0 0 2px var(--ink)}
+.nb.good{background:rgba(255,194,75,.2);color:var(--gold)}.nb.good small{color:var(--gold)}
+.nb.bad{background:rgba(255,107,87,.18);color:var(--coral)}.nb.bad small{color:var(--coral)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;padding-top:12px}
+.go{height:48px;padding:0 22px;border-radius:14px;background:var(--gold);color:#1a1405;font-weight:800;font-size:16px}
+</style>
+<section class="panel" id="p-pat" hidden>
+  <div class="row" style="display:block;padding-top:0">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="big" id="pKey">도4 키</span><span class="lab" id="pPhase"></span></div>
+    <div id="pStatus" style="font-weight:600;margin-top:4px;min-height:24px"></div>
+    <div class="notes" id="pNotes"></div>
+    <div class="btns"><button class="go" data-a="pGo" id="pGoBtn">시작</button><button class="ghost" data-a="pAgain" id="pAgainBtn" hidden>같은 키 다시</button><button class="ghost" data-a="pNext" id="pNextBtn" hidden>다음 키로</button><button class="ghost" data-a="pStop" id="pStopBtn" hidden>멈추기</button></div>
+  </div>
+  <div class="row" style="display:block"><span class="lab">패턴</span>
+    <div class="chips" data-g="pid" style="margin-top:8px"><button class="chip" data-v="0">3음</button><button class="chip" data-v="1">5음 스케일</button><button class="chip" data-v="2">아르페지오</button><button class="chip" data-v="3">옥타브 아르페지오</button><button class="chip" data-v="4">장음계 1옥타브</button><button class="chip" data-v="5">옥타브 점프</button></div></div>
+  <div class="row"><span class="lab">시작 키</span>
+    <div class="stepper"><button data-a="pDown" aria-label="반음 내리기">−</button><output id="pRoot">도4</output><button data-a="pUp" aria-label="반음 올리기">+</button></div></div>
+  <div class="row"><span class="lab">키 이동</span><div class="chips" data-g="pdir"><button class="chip" data-v="1">올라가기</button><button class="chip" data-v="-1">내려가기</button></div></div>
+  <div class="row"><span class="lab">빠르기</span><div class="chips" data-g="ptempo"><button class="chip" data-v="800">느리게</button><button class="chip" data-v="550">보통</button><button class="chip" data-v="380">빠르게</button></div></div>
+  <div class="row"><span class="lab">허용 오차</span><div class="chips" data-g="ptol"><button class="chip" data-v="25">±25</button><button class="chip" data-v="35">±35</button><button class="chip" data-v="50">±50</button></div></div>
+  <p class="hint">패턴을 먼저 들려준 뒤 "준비" 신호(딱 딱)에 맞춰 따라 부르면 돼요. 음마다 몇 센트 어긋났는지 보여 주고, 80% 이상 맞으면 자동으로 다음 키로 넘어가요.</p>
 </section>
 
 <section class="panel" id="p-scale" hidden>
