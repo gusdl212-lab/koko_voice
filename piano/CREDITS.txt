@@ -1,0 +1,3 @@
+Piano samples: tonejs-instruments (https://github.com/nbrosowsky/tonejs-instruments)
+via npm package tonejs-instrument-piano-mp3. Licensed CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). Trimmed to 3 s and re-encoded for this app.

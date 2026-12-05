@@ -47,9 +47,37 @@ function toneAt(freq, delay, dur, vol = 0.22, type = 'triangle') {
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
   } catch {}
 }
+// 피아노 샘플: 3반음마다 하나씩 녹음된 소리를 불러와 가까운 음으로 살짝 높이거나 낮춰 재생
+const NN = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
+const BUF = {}, LOADING = {};
+const sampleFor = (m) => Math.max(36, Math.min(108, 36 + Math.round((m - 36) / 3) * 3));
+function loadSample(s) {
+  if (BUF[s]) return Promise.resolve(BUF[s]);
+  if (!LOADING[s]) {
+    LOADING[s] = fetch(`piano/${NN[s % 12]}${Math.floor(s / 12) - 1}.mp3`)
+      .then((r) => { if (!r.ok) throw new Error('load'); return r.arrayBuffer(); })
+      .then((b) => new Promise((res, rej) => ac().decodeAudioData(b, res, rej)))
+      .then((buf) => (BUF[s] = buf))
+      .catch(() => { delete LOADING[s]; return null; });
+  }
+  return LOADING[s];
+}
+const preload = (ms) => Promise.all([...new Set(ms.map(sampleFor))].map(loadSample));
+function pianoAt(m, delay, dur, vol = 0.8) {
+  const s = sampleFor(m), b = BUF[s];
+  if (!b) { toneAt(P.freqOf(m), delay, dur, 0.22); loadSample(s); return; } // 아직 못 받았으면 임시 소리
+  try {
+    const c = ac(), t = c.currentTime + delay;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = b; src.playbackRate.value = Math.pow(2, (m - s) / 12);
+    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.25); // 건반에서 손을 떼는 느낌
+    src.connect(g).connect(c.destination); src.start(t); src.stop(t + dur + 0.3);
+  } catch {}
+}
 function playTone(m, dur = 1.2) {
-  toneAt(P.freqOf(m), 0, dur, 0.25);
-  S.muteUntil = performance.now() + dur * 1000 + 120; // 기준음이 마이크로 들어가 채점되는 것 방지
+  pianoAt(m, 0, dur);
+  S.muteUntil = performance.now() + dur * 1000 + 400; // 기준음이 마이크로 들어가 채점되는 것 방지
 }
 
 // ---------- 마이크 ----------
@@ -244,16 +272,19 @@ async function patGo() {
   if (!S.pSess) S.pSess = { from: S.pk, sets: 0, acc: 0, best: null };
   S.pRun = true;
   const notes = pat().map((x) => S.pk + x), beat = S.ptempo, n = notes.length;
+  await preload(notes);
+  if (!S.pRun) return;
+  preload(notes.map((m) => m + 1)); // 다음 키도 미리 받아 둠
   const now = performance.now() + 150;
   // 1) 먼저 들려주기
   S.lsegs = notes.map((m, i) => {
     const d = i === n - 1 ? beat * 1.4 : beat * 0.92;
-    toneAt(P.freqOf(m), (now - performance.now() + i * beat) / 1000, d / 1000);
+    pianoAt(m, (now - performance.now() + i * beat) / 1000, d / 1000);
     return { m, t0: now + i * beat, t1: now + i * beat + d };
   });
-  const listenEnd = now + (n - 1) * beat + beat * 1.4 + 250;
+  const listenEnd = now + (n - 1) * beat + beat * 1.4 + 350;
   // 2) 준비 신호 두 번 (딱 딱)
-  for (let k = 0; k < 2; k++) toneAt(1760, (listenEnd - performance.now() + k * beat) / 1000, 0.05, 0.12, 'square');
+  for (let k = 0; k < 2; k++) toneAt(1320, (listenEnd - performance.now() + k * beat) / 1000, 0.06, 0.18, 'sine');
   const sing = listenEnd + 2 * beat, lastLen = beat * 1.5;
   S.muteUntil = sing - 40;
   S.pListenEnd = listenEnd; S.pSing = sing; S.pEnd = sing + (n - 1) * beat + lastLen;
@@ -436,5 +467,6 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
 
 window.__kv = S; // 테스트용
 renderTop(); renderHold(); renderPat(); render(null); draw();
+setTimeout(() => preload([...pat().map((x) => S.pRoot + x), S.hT]), 800);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
